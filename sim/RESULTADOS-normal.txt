@@ -1,0 +1,30 @@
+UTXO Wars — simulación: 50.000 partidas por modo, apuesta base A = 100, comisión 5 % con tope 5A
+Perfiles: normal contra normal
+
+== duelo
+  comisión efectiva sobre lo apostado: 4.39 %
+  comisión media por partida:          0.138 A
+  bote medio:                          3.14 A
+  partidas con enfrentamiento:         32.50 %
+  decisiones por partida (2 jugadores): 2.00
+  gana jugador A / empates:            40.42 % / 18.99 %
+  cómo terminan:                       retirada 48.51 % · retirada-doble 18.99 % · enfrentamiento 32.50 %
+
+== rondas
+  comisión efectiva sobre lo apostado: 5.00 %
+  comisión media por partida:          0.100 A
+  bote medio:                          2.00 A
+  partidas con enfrentamiento:         100.00 %
+  decisiones por partida (2 jugadores): 6.00
+  gana jugador A / empates:            49.80 % / 0.00 %
+  cómo terminan:                       enfrentamiento 100.00 %
+
+== poker
+  comisión efectiva sobre lo apostado: 3.44 %
+  comisión media por partida:          0.186 A
+  bote medio:                          5.40 A
+  partidas con enfrentamiento:         54.39 %
+  decisiones por partida (2 jugadores): 5.57
+  gana jugador A / empates:            50.25 % / 0.00 %
+  cómo terminan:                       enfrentamiento 54.39 % · retirada 45.61 %
+

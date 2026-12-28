@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#11131f">
+  <title>UTXO Wars Real · maqueta mempool</title>
+  <link rel="icon" href="/icono.svg" type="image/svg+xml">
+  <style>
+    /* Maqueta de la mesa Real con aspecto de explorador de bloques. No usa el servidor: es una partida simulada. */
+    :root {
+      --fondo: #11131f; --fondo-2: #1a1d2e; --panel: #1d2133; --borde: #2a2f45; --texto: #e6e8f2; --suave: #8d93ad;
+      --azul: #2f6fe0; --azul-2: #1b4db0; --morado: #6c4be0; --verde: #2ec27e; --rojo: #e2475a; --naranja: #f7931a; --cian: #3ec8e6;
+      --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      --letra: -apple-system, "SF Pro Text", "Segoe UI", Roboto, system-ui, sans-serif;
+      color-scheme: dark;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--fondo); color: var(--texto); }
+    body { font: 15px/1.45 var(--letra); min-height: 100vh; }
+    button { font: inherit; cursor: pointer; }
+
+    .barra { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--borde); background: #0d0f19; position: sticky; top: 0; z-index: 5; }
+    .marca { display: flex; align-items: center; gap: 8px; font-weight: 800; letter-spacing: .06em; margin-right: auto; }
+    .marca i { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--naranja); color: #fff; font-style: normal; font-size: 14px; }
+    .marca b { color: var(--naranja); }
+    .red { white-space: nowrap; font-family: var(--mono); font-size: 12px; color: var(--suave); border: 1px solid var(--borde); border-radius: 999px; padding: 3px 10px; }
+    .red::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--verde); margin-right: 6px; vertical-align: 1px; box-shadow: 0 0 6px var(--verde); }
+    .saldo { white-space: nowrap; font-family: var(--mono); font-size: 13px; background: var(--panel); border: 1px solid var(--borde); border-radius: 8px; padding: 4px 10px; }
+
+    main { max-width: 760px; margin: 0 auto; padding: 16px; }
+
+    /* ---------- la cadena: bloques confirmados | mempool ---------- */
+    .cadena { position: relative; display: flex; align-items: flex-end; gap: 12px; overflow: hidden; padding: 26px 0 18px; }
+    .grupo { display: flex; gap: 12px; align-items: flex-end; }
+    .grupo.mem { flex-direction: row-reverse; }
+    .sep { align-self: stretch; border-left: 2px dashed #4a5070; margin: 0 2px; position: relative; }
+    .sep span { position: absolute; bottom: -17px; left: -24px; font-size: 10px; color: var(--suave); white-space: nowrap; letter-spacing: .08em; }
+    .bloque { width: 92px; height: 92px; position: relative; flex: none; transform: skewY(0); }
+    .bloque .cara { position: absolute; inset: 0; border-radius: 3px; padding: 8px 7px; display: flex; flex-direction: column; justify-content: space-between; text-align: center; font-size: 11px; color: #fff; box-shadow: inset 0 -16px 0 rgba(0,0,0,.18); }
+    .bloque .cara b { font-family: var(--mono); font-size: 12px; }
+    .bloque .cara small { opacity: .8; }
+    .bloque::after { content: ""; position: absolute; left: 6px; right: -6px; bottom: -8px; height: 8px; background: rgba(0,0,0,.35); transform: skewX(-45deg); border-radius: 0 0 3px 3px; }
+    .bloque::before { content: ""; position: absolute; top: 6px; bottom: -8px; right: -8px; width: 8px; background: rgba(0,0,0,.25); transform: skewY(-45deg); border-radius: 0 3px 3px 0; }
+    .conf .cara { background: linear-gradient(180deg, var(--azul) 0%, var(--azul-2) 100%); }
+    .pend .cara { background: linear-gradient(180deg, #8d5ae6 0%, #5b3ac4 100%); }
+    .pend.caliente .cara { background: linear-gradient(180deg, #e0762f 0%, #a8471d 100%); }
+    .altura { position: absolute; top: -18px; left: 0; right: 0; text-align: center; font-family: var(--mono); font-size: 11px; color: var(--cian); }
+    .pend .altura { color: var(--suave); }
+    .tx-mini { display: flex; flex-wrap: wrap; gap: 3px; justify-content: center; }
+    .tx-mini i { width: 12px; height: 12px; border-radius: 2px; background: rgba(255,255,255,.85); }
+    .tx-mini i.rival { background: #ffd1dc; }
+    .tx-mini i.tu { background: #ffe0a8; }
+    .minando .cara { animation: latido 1.2s ease-in-out infinite; }
+    @keyframes latido { 50% { filter: brightness(1.25); } }
+    .entra { animation: entra .9s cubic-bezier(.2,.8,.2,1); }
+    @keyframes entra { from { transform: translateX(110px); opacity: .2; } to { transform: none; opacity: 1; } }
+
+    /* ---------- panel del bloque en curso ---------- */
+    .tarjeta { background: var(--panel); border: 1px solid var(--borde); border-radius: 10px; padding: 14px 16px; margin-top: 12px; }
+    .fila-cab { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+    .etq { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--suave); }
+    .criterio { font-size: 18px; font-weight: 700; margin-top: 4px; }
+    .criterio .s { color: var(--naranja); }
+    .criterio.oculto { color: var(--suave); font-weight: 500; }
+    .bote { font-family: var(--mono); font-size: 20px; font-weight: 700; }
+    .reloj { font-family: var(--mono); color: var(--cian); }
+
+    /* ---------- las dos transacciones ---------- */
+    .txs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+    .tx { background: var(--fondo-2); border: 1px solid var(--borde); border-radius: 10px; overflow: hidden; transition: border-color .3s, box-shadow .3s, opacity .3s; }
+    .tx .cab { display: flex; justify-content: space-between; align-items: center; padding: 9px 12px; border-bottom: 1px solid var(--borde); font-size: 12px; }
+    .tx .cab b { font-size: 13px; }
+    .tx .id { font-family: var(--mono); font-size: 11.5px; color: var(--cian); padding: 8px 12px 2px; word-break: break-all; }
+    .tx dl { margin: 0; padding: 6px 12px 12px; display: grid; grid-template-columns: auto 1fr; gap: 5px 10px; font-size: 13px; }
+    .tx dt { color: var(--suave); }
+    .tx dd { margin: 0; text-align: right; font-family: var(--mono); }
+    .tx dd.on { color: var(--naranja); font-weight: 700; }
+    .tag { display: inline-block; font-family: var(--letra); font-size: 11px; padding: 1px 7px; border-radius: 4px; background: #2b3352; color: #b9c3ff; }
+    .tx.oculta .id, .tx.oculta dd { color: transparent; text-shadow: 0 0 9px rgba(200,205,230,.55); user-select: none; }
+    .tx.oculta .tag { background: transparent; color: transparent; text-shadow: 0 0 9px rgba(200,205,230,.55); }
+    .tx.gana { border-color: var(--verde); box-shadow: 0 0 0 1px var(--verde), 0 0 22px rgba(46,194,126,.25); }
+    .tx.pierde { opacity: .55; }
+    .estado-tx { font-size: 11px; padding: 2px 8px; border-radius: 999px; }
+    .estado-tx.esp { background: #3a2f12; color: #f5c46b; }
+    .estado-tx.ok { background: #12392a; color: #6fe3a6; }
+    .estado-tx.guerra { background: #3d1d12; color: #ff9a6b; }
+    .estado-tx.ret { background: #2a2d3d; color: var(--suave); }
+
+    /* ---------- comparación al destapar ---------- */
+    .comp { margin-top: 12px; }
+    .barra-comp { display: grid; grid-template-columns: 56px 1fr 120px; gap: 10px; align-items: center; font-size: 13px; margin-top: 8px; }
+    .barra-comp .pista { height: 10px; background: #262b40; border-radius: 99px; overflow: hidden; }
+    .barra-comp .pista i { display: block; height: 100%; width: 0; border-radius: 99px; transition: width 1s cubic-bezier(.2,.8,.2,1); }
+    .barra-comp .v { text-align: right; font-family: var(--mono); }
+    .tu-c i { background: linear-gradient(90deg, #f7931a, #ffc46b); }
+    .rv-c i { background: linear-gradient(90deg, #8d5ae6, #c3a4ff); }
+
+    /* ---------- acciones y resultado ---------- */
+    .acciones { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+    .btn { border: 0; border-radius: 10px; padding: 14px 10px; font-weight: 800; letter-spacing: .04em; color: #fff; }
+    .btn small { display: block; font-weight: 500; font-size: 12px; opacity: .85; letter-spacing: 0; margin-top: 2px; }
+    .btn.guerra { background: linear-gradient(180deg, #f7931a, #d9700a); color: #1d1000; }
+    .btn.ret { background: #2a2f45; }
+    .btn.secundario { background: #2a2f45; width: 100%; margin-top: 10px; }
+    .btn:disabled { opacity: .45; cursor: default; }
+    .resultado { text-align: center; padding: 18px 12px; }
+    .resultado h2 { margin: 0; font-size: 26px; letter-spacing: .02em; }
+    .resultado.gana h2 { color: var(--verde); }
+    .resultado.pierde h2 { color: var(--rojo); }
+    .resultado .neto { font-family: var(--mono); font-size: 20px; margin: 6px 0; }
+    .resultado p { color: var(--suave); margin: 4px 0; font-size: 13px; }
+    .enlaces { display: flex; gap: 14px; justify-content: center; margin-top: 8px; font-size: 13px; }
+    .enlaces a { color: var(--cian); text-decoration: none; }
+    .nota-maqueta { margin-top: 18px; font-size: 12px; color: var(--suave); text-align: center; }
+
+    @media (max-width: 560px) {
+      main { padding: 12px; }
+      .bloque { width: 70px; height: 70px; }
+      .bloque .cara { font-size: 9.5px; padding: 6px 4px; }
+      .bloque .cara b { font-size: 10.5px; }
+      .tx-mini i { width: 9px; height: 9px; }
+      .txs { grid-template-columns: 1fr; }
+      .barra-comp { grid-template-columns: 44px 1fr 96px; }
+      .ocultable { display: none; }
+      .barra { gap: 8px; padding: 10px 12px; }
+      .red { font-size: 11px; padding: 2px 8px; }
+    }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+  </style>
+</head>
+<body>
+  <header class="barra">
+    <div class="marca"><i>₿</i>UTXO <b>WARS</b></div>
+    <span class="red">mainnet</span>
+    <span class="saldo" id="saldo">1,000,000 sats</span>
+  </header>
+
+  <main>
+    <div class="cadena" id="cadena"></div>
+
+    <section class="tarjeta">
+      <div class="fila-cab">
+        <div>
+          <div class="etq" id="etq-bloque">Próximo bloque</div>
+          <div class="criterio oculto" id="criterio">El criterio sale cuando los dos estén en la mempool</div>
+        </div>
+        <div style="text-align:right">
+          <div class="etq">Bote</div>
+          <div class="bote" id="bote">0 sats</div>
+          <div class="reloj" id="reloj"></div>
+        </div>
+      </div>
+    </section>
+
+    <div class="txs">
+      <article class="tx" id="tx-tu"></article>
+      <article class="tx oculta" id="tx-rival"></article>
+    </div>
+
+    <section class="tarjeta comp" id="comp" hidden></section>
+    <div id="zona-acciones"></div>
+    <p class="nota-maqueta">Maqueta de la mesa Real con aspecto de explorador de bloques. Partida simulada, no se conecta al servidor.</p>
+  </main>
+
+  <script>
+    // ---------- datos de ejemplo (UTXOs con aspecto real) ----------
+    const nf = (n, d = 0) => n.toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d });
+    const hex = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => b.toString(16).padStart(2, "0")).join("");
+    const ESCRIPTS = [["P2PKH", 1], ["P2SH", 2], ["P2WPKH", 3], ["P2TR", 4]];
+    function utxo() {
+      const [script, rango] = ESCRIPTS[Math.floor(Math.random() * 4)];
+      return { txid: hex(32), vout: Math.floor(Math.random() * 3), valor: Math.floor(10 ** (4 + 4 * Math.random())), antiguedad: Math.floor(Math.random() ** 2 * 400000), comision: Math.round((1 + Math.random() ** 2 * 80) * 10) / 10, script, rango };
+    }
+    const ATR = { valor: "Valor", antiguedad: "Antigüedad", comision: "Tasa", script: "Script" };
+    const fmt = { valor: (u) => `${nf(u.valor)} sats`, antiguedad: (u) => `${nf(u.antiguedad)} bl.`, comision: (u) => `${nf(u.comision, 1)} sat/vB`, script: (u) => u.script };
+    const num = { valor: (u) => u.valor, antiguedad: (u) => u.antiguedad, comision: (u) => u.comision, script: (u) => u.rango };
+    const pct = { valor: (u) => Math.min(1, (Math.log10(u.valor) - 3) / 5), antiguedad: (u) => Math.min(1, Math.log10(1 + u.antiguedad) / 5.7), comision: (u) => Math.min(1, Math.log10(1 + u.comision) / 2), script: (u) => u.rango / 4 };
+
+    let altura = 867400 + Math.floor(Math.random() * 300);
+    let saldo = 1_000_000;
+    let partida;
+    const saldoTxt = () => (innerWidth < 560 ? `${(saldo / 1e6).toLocaleString("en-US", { maximumFractionDigits: 3 })}M sats` : `${nf(saldo)} sats`);
+
+    // ---------- pintado ----------
+    const $ = (id) => document.getElementById(id);
+    function pintarCadena(nuevo = false) {
+      const conf = [3, 2, 1].map((i) => `
+        <div class="bloque conf ${nuevo && i === 1 ? "entra" : ""}"><span class="altura">${nf(altura - i)}</span>
+          <div class="cara"><small>~${(partida.fees[i] ?? 3).toFixed(0)} sat/vB</small><b>${nf(1800 + i * 431)} tx</b><small>hace ${i * 9} min</small></div></div>`).join("");
+      const tuEn = partida.fase !== "fin";
+      const rivalEn = partida.rivalListo && partida.fase !== "fin";
+      const mem = `
+        <div class="bloque pend ${partida.fase === "minando" ? "minando caliente" : ""}"><span class="altura">${nf(altura)}</span>
+          <div class="cara"><small>próximo</small>
+            <div class="tx-mini">${tuEn ? '<i class="tu" title="tu UTXO"></i>' : ""}${rivalEn ? '<i class="rival" title="UTXO del rival"></i>' : ""}${"<i></i>".repeat(6)}</div>
+            <small>${partida.fase === "minando" ? "minando…" : "en mempool"}</small></div></div>
+        <div class="bloque pend ocultable"><span class="altura">${nf(altura + 1)}</span><div class="cara"><small>en cola</small><div class="tx-mini">${"<i></i>".repeat(8)}</div><small>~10 min</small></div></div>`;
+      $("cadena").innerHTML = `<div class="grupo">${conf}</div><div class="sep"><span>MEMPOOL ›</span></div><div class="grupo mem">${mem}</div>`;
+    }
+
+    function txHtml(u, quien, estado, resalta, oculto) {
+      const est = { esp: ["esp", "Esperando"], ok: ["ok", "Comprometido"], guerra: ["guerra", "Guerra"], ret: ["ret", "Retirada"] }[estado];
+      const filas = Object.keys(ATR).map((k) => `<dt>${ATR[k]}</dt><dd class="${resalta === k ? "on" : ""}">${k === "script" ? `<span class="tag">${oculto ? "P2XX" : u.script}</span>` : oculto ? "000,000 sats" : fmt[k](u)}</dd>`).join("");
+      return `<div class="cab"><b>${quien}</b><span class="estado-tx ${est[0]}">${est[1]}</span></div>
+        <div class="id">${oculto ? "a3f9c0e1…:0 · compromiso " + partida.compromiso : u.txid.slice(0, 20) + "…:" + u.vout}</div><dl>${filas}</dl>`;
+    }
+
+    function pintar(bloqueNuevo = false) {
+      const p = partida;
+      pintarCadena(bloqueNuevo);
+      const destapado = p.fase === "fin" && p.res.motivo === "duelo";
+      $("tx-tu").className = `tx ${p.fase === "fin" && p.res.ganador !== null ? (p.res.ganador === 0 ? "gana" : "pierde") : ""}`;
+      $("tx-rival").className = `tx ${destapado ? "" : "oculta"} ${p.fase === "fin" && p.res.ganador !== null ? (p.res.ganador === 1 ? "gana" : "pierde") : ""}`;
+      const est = (d, listo) => (d ? (d === "guerra" ? "guerra" : "ret") : listo ? "ok" : "esp");
+      $("tx-tu").innerHTML = txHtml(p.u[0], "Tu UTXO", est(p.d[0], true), p.criterio?.atr, false);
+      $("tx-rival").innerHTML = txHtml(p.u[1], "UTXO del rival", est(p.fase === "fin" ? p.d[1] : null, p.rivalListo), destapado ? p.criterio.atr : null, !destapado);
+      $("bote").textContent = `${nf(p.bote)} sats`;
+      if (p.criterio) {
+        $("etq-bloque").textContent = `Bloque ${nf(altura)} · criterio`;
+        $("criterio").className = "criterio";
+        $("criterio").innerHTML = `Gana el de <span class="s">${p.criterio.sentido === 1 ? "MAYOR" : "MENOR"}</span> ${ATR[p.criterio.atr].toLowerCase()}`;
+      } else {
+        $("etq-bloque").textContent = "Próximo bloque";
+        $("criterio").className = "criterio oculto";
+        $("criterio").textContent = p.rivalListo ? "Sacando el criterio…" : "Esperando a que el rival entre en la mempool…";
+      }
+      const za = $("zona-acciones");
+      if (p.fase === "decidir") {
+        za.innerHTML = `<div class="acciones">
+          <button class="btn guerra" id="b-guerra">GUERRA<small>hasta ${nf(p.A)} sats más</small></button>
+          <button class="btn ret" id="b-ret">RETIRADA<small>pierdes la entrada si va</small></button></div>`;
+        $("b-guerra").onclick = () => decidir("guerra");
+        $("b-ret").onclick = () => decidir("retirada");
+      } else if (p.fase === "fin") {
+        const r = p.res, neto = r.neto;
+        const titulo = r.ganador === 0 ? "¡Victoria!" : r.ganador === 1 ? "Derrota" : r.motivo === "doble" ? "Devuelto" : "Empate";
+        const clase = r.ganador === 0 ? "gana" : r.ganador === 1 ? "pierde" : "";
+        const motivo = { duelo: "Bloque confirmado: se destaparon los dos UTXOs.", retirada: "Uno se retiró: el bote va al otro sin destapar.", doble: "Los dos se retiraron: se devuelven las entradas." }[r.motivo];
+        za.innerHTML = `<section class="tarjeta resultado ${clase}">
+          <h2>${titulo}</h2><div class="neto">${neto > 0 ? "+" : ""}${nf(neto)} sats</div>
+          <p>${motivo}</p><p>Bote ${nf(r.bote)} sats · comisión de la casa ${nf(r.comision)} sats</p>
+          ${r.motivo === "duelo" ? `<div class="enlaces"><span style="color:var(--cian)">Ver los dos UTXOs en el explorador ↗</span></div>` : ""}
+          <button class="btn guerra" style="width:100%;margin-top:14px" id="b-otra">Otra partida</button></section>`;
+        $("b-otra").onclick = nueva;
+      } else {
+        za.innerHTML = "";
+      }
+    }
+
+    function pintarComparacion() {
+      const p = partida, k = p.criterio.atr;
+      const fila = (cls, nom, u) => `<div class="barra-comp ${cls}"><span>${nom}</span><div class="pista"><i data-w="${Math.max(4, pct[k](u) * 100)}"></i></div><span class="v">${fmt[k](u)}</span></div>`;
+      $("comp").hidden = false;
+      $("comp").innerHTML = `<div class="etq">Comparación · ${ATR[k].toLowerCase()} (${p.criterio.sentido === 1 ? "gana el mayor" : "gana el menor"})</div>${fila("tu-c", "Tú", p.u[0])}${fila("rv-c", "Rival", p.u[1])}`;
+      requestAnimationFrame(() => requestAnimationFrame(() => $("comp").querySelectorAll("i").forEach((i) => (i.style.width = i.dataset.w + "%"))));
+    }
+
+    // ---------- flujo de la partida simulada ----------
+    const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+    let tic;
+    function cuentaAtras(seg) {
+      clearInterval(tic);
+      let s = seg; $("reloj").textContent = `${s}s`;
+      tic = setInterval(() => { s--; $("reloj").textContent = s > 0 ? `${s}s` : ""; if (s <= 0) { clearInterval(tic); if (partida.fase === "decidir") decidir("retirada"); } }, 1000);
+    }
+
+    async function nueva() {
+      $("comp").hidden = true;
+      const u = [utxo(), utxo()];
+      const apuesta = (x) => Math.min(100000, Math.max(1000, Math.round(x.valor / 100)));
+      const A = Math.min(apuesta(u[0]), apuesta(u[1]));
+      partida = { u, A, bote: 2 * A, d: [null, null], fase: "comprometido", rivalListo: false, criterio: null, compromiso: hex(4), fees: { 1: 4 + Math.random() * 8, 2: 3 + Math.random() * 6, 3: 2 + Math.random() * 5 } };
+      pintar();
+      await esperar(1300); partida.rivalListo = true; pintar();
+      await esperar(1100);
+      const atr = Object.keys(ATR)[Math.floor(Math.random() * 4)];
+      partida.criterio = { atr, sentido: Math.random() < 0.5 ? 1 : -1 };
+      partida.fase = "decidir"; pintar(); cuentaAtras(15);
+    }
+
+    function fuerza(u, c) { const p = pct[c.atr](u); return c.sentido === 1 ? p : 1 - p; }
+
+    async function decidir(d) {
+      if (partida.fase !== "decidir") return;
+      clearInterval(tic); $("reloj").textContent = "";
+      const p = partida;
+      p.d[0] = d;
+      p.d[1] = fuerza(p.u[1], p.criterio) + (Math.random() - 0.5) * 0.15 > 0.45 ? "guerra" : "retirada";
+      p.fase = "minando"; pintar();
+      await esperar(1500);
+      const A = p.A;
+      let res;
+      if (p.d[0] === "retirada" && p.d[1] === "retirada") res = { ganador: null, bote: 2 * A, comision: 0, motivo: "doble", neto: 0 };
+      else if (p.d[0] === "guerra" && p.d[1] === "guerra") {
+        const a = num[p.criterio.atr](p.u[0]), b = num[p.criterio.atr](p.u[1]);
+        const r = a === b ? 0 : Math.sign(a - b) * p.criterio.sentido;
+        const bote = 4 * A, com = Math.floor(bote * 0.05);
+        res = { ganador: r === 0 ? null : r === 1 ? 0 : 1, bote, comision: com, motivo: "duelo" };
+        res.neto = r === 0 ? -com / 2 : r === 1 ? bote - com - 2 * A : -2 * A;
+      } else {
+        const bote = 3 * A, com = Math.floor(bote * 0.05), gana = p.d[0] === "guerra" ? 0 : 1;
+        res = { ganador: gana, bote, comision: com, motivo: "retirada", neto: gana === 0 ? bote - com - 2 * A : -A };
+      }
+      p.res = res; p.bote = res.bote; p.fase = "fin";
+      saldo += Math.round(res.neto); $("saldo").textContent = saldoTxt();
+      altura++; p.fees = { 1: p.fees[1], 2: p.fees[1], 3: p.fees[2] };
+      pintar(true);
+      if (res.motivo === "duelo") pintarComparacion();
+    }
+
+    $("saldo").textContent = saldoTxt();
+    nueva();
+  </script>
+</body>
+</html>

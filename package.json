@@ -1,0 +1,23 @@
+{
+  "name": "utxo-wars",
+  "version": "0.1.0",
+  "private": true,
+  "description": "UTXO Wars: juego PvP de UTXOs generados (demo con fichas, sin dinero real). Cloudflare Worker + Durable Objects.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "test": "node --test",
+    "sim": "node sim/simular.js",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "@noble/curves": "2.4.0",
+    "@noble/hashes": "2.4.0",
+    "@scure/base": "2.4.0"
+  },
+  "license": "ISC",
+  "author": "riberasistemas"
+}
