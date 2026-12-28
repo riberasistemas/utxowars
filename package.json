@@ -18,6 +18,6 @@
     "@noble/hashes": "2.4.0",
     "@scure/base": "2.4.0"
   },
-  "license": "ISC",
+  "license": "BSD-3-Clause",
   "author": "riberasistemas"
 }

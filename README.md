@@ -23,6 +23,6 @@ Cloudflare Worker and Durable Objects; it fits in the free plan. Game rules: `DI
 
 ## Licence
 
-ISC, the licence OpenBSD uses: use it, change it and share it, for any purpose, as long as you keep the copyright notice. The name and logo are not included.
+BSD 3-Clause: use it, change it and share it, for any purpose, as long as you keep the copyright notice. The name and logo are not included.
 
 A project by [riberasistemas](https://riberasistemas.com/).
